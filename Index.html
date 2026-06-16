@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blur → Gradient</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #111;
+    color: #eee;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 32px 16px;
+    gap: 24px;
+  }
+
+  h1 {
+    font-size: 1.3rem;
+    font-weight: 500;
+    color: #fff;
+    letter-spacing: -0.01em;
+  }
+
+  /* Drop zone */
+  #dropzone {
+    width: 100%;
+    max-width: 680px;
+    border: 2px dashed #333;
+    border-radius: 14px;
+    padding: 48px;
+    text-align: center;
+    cursor: pointer;
+    position: relative;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  #dropzone:hover, #dropzone.over { border-color: #888; background: rgba(255,255,255,0.03); }
+  #dropzone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  #dropzone p { color: #666; font-size: 0.9rem; }
+  #dropzone span { font-size: 2rem; display: block; margin-bottom: 10px; }
+
+  /* Main result area */
+  #result { display: none; width: 100%; max-width: 680px; gap: 20px; flex-direction: column; }
+
+  /* Canvas output */
+  #canvas-wrap {
+    position: relative;
+    width: 100%;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #000;
+  }
+
+  canvas { display: block; width: 100%; height: auto; }
+
+  /* Controls */
+  .controls {
+    background: #1a1a1a;
+    border: 1px solid #2a2a2a;
+    border-radius: 14px;
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .row label {
+    font-size: 0.82rem;
+    color: #888;
+    width: 120px;
+    flex-shrink: 0;
+  }
+
+  input[type="range"] {
+    flex: 1;
+    accent-color: #a78bfa;
+    cursor: pointer;
+    height: 4px;
+  }
+
+  .val {
+    font-size: 0.8rem;
+    color: #a78bfa;
+    width: 38px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Format buttons */
+  .format-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .fmt-btn {
+    background: #222;
+    border: 1px solid #333;
+    border-radius: 8px;
+    color: #aaa;
+    font-size: 0.78rem;
+    padding: 6px 14px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .fmt-btn:hover, .fmt-btn.active { background: #a78bfa22; border-color: #a78bfa; color: #fff; }
+
+  /* Action buttons */
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+
+  button.action {
+    flex: 1;
+    padding: 11px 20px;
+    border-radius: 10px;
+    border: none;
+    font-size: 0.85rem;
+    cursor: pointer;
+    font-family: inherit;
+    transition: opacity 0.15s;
+  }
+  button.action:hover { opacity: 0.85; }
+
+  #btn-download { background: #a78bfa; color: #fff; font-weight: 500; }
+  #btn-reset { background: #2a2a2a; color: #aaa; }
+</style>
+</head>
+<body>
+
+<h1>🌫️ Image → Flou Dégradé</h1>
+
+<div id="dropzone">
+  <input type="file" accept="image/*" id="file-input">
+  <span>🖼️</span>
+  <p><strong style="color:#ccc">Clique ou glisse</strong> une image ici</p>
+</div>
+
+<div id="result">
+  <div id="canvas-wrap">
+    <canvas id="canvas"></canvas>
+  </div>
+
+  <div class="controls">
+    <div class="row">
+      <label>Intensité du flou</label>
+      <input type="range" id="blur" min="1" max="200" value="60">
+      <span class="val" id="blur-val">60</span>
+    </div>
+    <div class="row">
+      <label>Saturation</label>
+      <input type="range" id="sat" min="0" max="300" value="130">
+      <span class="val" id="sat-val">130</span>
+    </div>
+    <div class="row">
+      <label>Luminosité</label>
+      <input type="range" id="bright" min="50" max="200" value="100">
+      <span class="val" id="bright-val">100</span>
+    </div>
+    <div class="row">
+      <label>Zoom fill</label>
+      <input type="range" id="zoom" min="100" max="300" value="150">
+      <span class="val" id="zoom-val">150%</span>
+    </div>
+
+    <div class="row" style="align-items:flex-start; flex-direction:column; gap:10px;">
+      <label style="width:auto">Format de sortie</label>
+      <div class="format-row">
+        <button class="fmt-btn active" data-ratio="free">Original</button>
+        <button class="fmt-btn" data-ratio="1:1">1 : 1</button>
+        <button class="fmt-btn" data-ratio="16:9">16 : 9</button>
+        <button class="fmt-btn" data-ratio="9:16">9 : 16</button>
+        <button class="fmt-btn" data-ratio="4:3">4 : 3</button>
+        <button class="fmt-btn" data-ratio="3:2">3 : 2</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="action" id="btn-download">⬇ Télécharger</button>
+    <button class="action" id="btn-reset">↩ Autre image</button>
+  </div>
+</div>
+
+<canvas id="offscreen" style="display:none"></canvas>
+
+<script>
+  const fileInput = document.getElementById('file-input');
+  const dropzone  = document.getElementById('dropzone');
+  const result    = document.getElementById('result');
+  const canvas    = document.getElementById('canvas');
+  const offscreen = document.getElementById('offscreen');
+  const ctx       = canvas.getContext('2d');
+  const octx      = offscreen.getContext('2d');
+
+  const blurRange   = document.getElementById('blur');
+  const satRange    = document.getElementById('sat');
+  const brightRange = document.getElementById('bright');
+  const zoomRange   = document.getElementById('zoom');
+
+  let img = new Image();
+  let currentRatio = 'free';
+
+  // Drag & drop
+  dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('over'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('over'));
+  dropzone.addEventListener('drop', e => {
+    e.preventDefault(); dropzone.classList.remove('over');
+    const f = e.dataTransfer.files[0];
+    if (f && f.type.startsWith('image/')) readFile(f);
+  });
+  fileInput.addEventListener('change', e => { if (e.target.files[0]) readFile(e.target.files[0]); });
+
+  function readFile(file) {
+    const url = URL.createObjectURL(file);
+    img.onload = () => { render(); dropzone.style.display = 'none'; result.style.display = 'flex'; };
+    img.src = url;
+  }
+
+  function getOutputSize() {
+    const W = img.naturalWidth, H = img.naturalHeight;
+    if (currentRatio === 'free') return [W, H];
+    const [rw, rh] = currentRatio.split(':').map(Number);
+    // fit inside original area
+    const area = W * H;
+    const aspect = rw / rh;
+    const ow = Math.round(Math.sqrt(area * aspect));
+    const oh = Math.round(ow / aspect);
+    return [ow, oh];
+  }
+
+  function render() {
+    const blur   = parseInt(blurRange.value);
+    const sat    = parseInt(satRange.value);
+    const bright = parseInt(brightRange.value);
+    const zoom   = parseInt(zoomRange.value) / 100;
+
+    const [outW, outH] = getOutputSize();
+
+    // Draw on offscreen at full res
+    offscreen.width  = outW;
+    offscreen.height = outH;
+
+    const scaledW = outW * zoom;
+    const scaledH = outH * zoom;
+    const dx = (outW - scaledW) / 2;
+    const dy = (outH - scaledH) / 2;
+
+    octx.filter = `blur(${blur}px) saturate(${sat}%) brightness(${bright}%)`;
+    octx.drawImage(img, dx, dy, scaledW, scaledH);
+    octx.filter = 'none';
+
+    // Mirror to visible canvas (scaled for display)
+    canvas.width  = outW;
+    canvas.height = outH;
+    ctx.drawImage(offscreen, 0, 0);
+  }
+
+  // Live sliders
+  [blurRange, satRange, brightRange, zoomRange].forEach(r => {
+    r.addEventListener('input', () => {
+      document.getElementById('blur-val').textContent   = blurRange.value;
+      document.getElementById('sat-val').textContent    = satRange.value;
+      document.getElementById('bright-val').textContent = brightRange.value;
+      document.getElementById('zoom-val').textContent   = zoomRange.value + '%';
+      render();
+    });
+  });
+
+  // Format buttons
+  document.querySelectorAll('.fmt-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.fmt-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentRatio = btn.dataset.ratio;
+      render();
+    });
+  });
+
+  // Download
+  document.getElementById('btn-download').addEventListener('click', () => {
+    const link = document.createElement('a');
+    link.download = 'blur-gradient.png';
+    link.href = offscreen.toDataURL('image/png');
+    link.click();
+  });
+
+  // Reset
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    dropzone.style.display = 'block';
+    result.style.display = 'none';
+    fileInput.value = '';
+    img.src = '';
+  });
+</script>
+</body>
+  </html>
+        
