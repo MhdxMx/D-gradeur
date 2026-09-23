@@ -2,204 +2,434 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Blur → Gradient</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flou Dégradé</title>
 <style>
+  :root {
+    --bg: #0a0a0c;
+    --panel: #151318;
+    --panel-2: #1c1a20;
+    --line: #29262e;
+    --text: #ece9ef;
+    --muted: #86818d;
+    --muted-2: #58545e;
+    --accent: #b7a4ff;
+    --accent-dim: #8f7ad9;
+    --accent-wash: rgba(183, 164, 255, 0.1);
+    --radius-lg: 20px;
+    --radius-md: 14px;
+    --radius-sm: 9px;
+    --amb-1: #0a0a0c;
+    --amb-2: #0a0a0c;
+    color-scheme: dark;
+  }
+
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+  html {
+    scroll-padding-top: env(safe-area-inset-top, 0px);
+  }
+
   body {
-    background: #111;
-    color: #eee;
-    font-family: 'Segoe UI', system-ui, sans-serif;
-    min-height: 100vh;
+    background:
+      radial-gradient(ellipse 90% 60% at 15% -10%, color-mix(in srgb, var(--amb-1) 32%, transparent), transparent 60%),
+      radial-gradient(ellipse 80% 55% at 100% 10%, color-mix(in srgb, var(--amb-2) 26%, transparent), transparent 60%),
+      var(--bg);
+    background-attachment: fixed;
+    color: var(--text);
+    font-family: "Söhne", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    min-height: 100%;
+    -webkit-font-smoothing: antialiased;
+    transition: background 0.6s ease;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 28px 20px 64px;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    padding: 32px 16px;
-    gap: 24px;
+    gap: 22px;
   }
 
-  h1 {
-    font-size: 1.3rem;
-    font-weight: 500;
-    color: #fff;
-    letter-spacing: -0.01em;
-  }
-
-  /* Drop zone */
-  #dropzone {
-    width: 100%;
-    max-width: 680px;
-    border: 2px dashed #333;
-    border-radius: 14px;
-    padding: 48px;
-    text-align: center;
-    cursor: pointer;
-    position: relative;
-    transition: border-color 0.2s, background 0.2s;
-  }
-  #dropzone:hover, #dropzone.over { border-color: #888; background: rgba(255,255,255,0.03); }
-  #dropzone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
-  #dropzone p { color: #666; font-size: 0.9rem; }
-  #dropzone span { font-size: 2rem; display: block; margin-bottom: 10px; }
-
-  /* Main result area */
-  #result { display: none; width: 100%; max-width: 680px; gap: 20px; flex-direction: column; }
-
-  /* Canvas output */
-  #canvas-wrap {
-    position: relative;
-    width: 100%;
-    border-radius: 14px;
-    overflow: hidden;
-    background: #000;
-  }
-
-  canvas { display: block; width: 100%; height: auto; }
-
-  /* Controls */
-  .controls {
-    background: #1a1a1a;
-    border: 1px solid #2a2a2a;
-    border-radius: 14px;
-    padding: 20px 24px;
+  /* ---------- Header ---------- */
+  header {
     display: flex;
-    flex-direction: column;
-    gap: 18px;
-  }
-
-  .row {
-    display: flex;
-    align-items: center;
+    align-items: baseline;
+    justify-content: space-between;
     gap: 16px;
-  }
-
-  .row label {
-    font-size: 0.82rem;
-    color: #888;
-    width: 120px;
-    flex-shrink: 0;
-  }
-
-  input[type="range"] {
-    flex: 1;
-    accent-color: #a78bfa;
-    cursor: pointer;
-    height: 4px;
-  }
-
-  .val {
-    font-size: 0.8rem;
-    color: #a78bfa;
-    width: 38px;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* Format buttons */
-  .format-row {
-    display: flex;
-    gap: 10px;
     flex-wrap: wrap;
   }
 
-  .fmt-btn {
-    background: #222;
-    border: 1px solid #333;
-    border-radius: 8px;
-    color: #aaa;
-    font-size: 0.78rem;
-    padding: 6px 14px;
-    cursor: pointer;
-    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  .brand {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
   }
-  .fmt-btn:hover, .fmt-btn.active { background: #a78bfa22; border-color: #a78bfa; color: #fff; }
 
-  /* Action buttons */
-  .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .brand .mark {
+    font-size: 0.72rem;
+    letter-spacing: 0.02em;
+    color: var(--muted);
+  }
+
+  .brand h1 {
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  .brand h1 em {
+    font-style: normal;
+    color: var(--accent);
+  }
+
+  /* ---------- Layout: mobile stacked, desktop two-column ---------- */
+  .stage {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+
+  @media (min-width: 900px) {
+    .stage {
+      grid-template-columns: minmax(0, 1.5fr) minmax(320px, 380px);
+      gap: 24px;
+    }
+    .panel-col {
+      position: sticky;
+      top: 20px;
+    }
+  }
+
+  /* ---------- Drop zone ---------- */
+  #dropzone {
+    border: 1.5px dashed var(--line);
+    border-radius: var(--radius-lg);
+    padding: 56px 24px;
+    text-align: center;
+    cursor: pointer;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    background: var(--panel);
+    transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease;
+  }
+  #dropzone:hover { border-color: var(--muted-2); }
+  #dropzone.over {
+    border-color: var(--accent);
+    background: var(--accent-wash);
+    transform: scale(0.995);
+  }
+  #dropzone input {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+
+  .drop-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: 1.5px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .drop-icon svg { width: 20px; height: 20px; stroke: var(--muted); }
+
+  #dropzone p.primary { font-size: 0.95rem; color: var(--text); font-weight: 500; }
+  #dropzone p.primary strong { color: var(--accent); font-weight: 600; }
+  #dropzone p.secondary { font-size: 0.78rem; color: var(--muted-2); }
+
+  /* ---------- Result stage ---------- */
+  #result { display: none; grid-template-columns: 1fr; gap: 18px; }
+  #result.active { display: grid; }
+
+  @media (min-width: 900px) {
+    #result.active { display: contents; }
+  }
+
+  #canvas-wrap {
+    position: relative;
+    width: 100%;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: #000;
+    border: 1px solid var(--line);
+    line-height: 0;
+  }
+
+  canvas#canvas { display: block; width: 100%; height: auto; }
+
+  .canvas-tag {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(10,10,12,0.55);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 100px;
+    padding: 5px 11px;
+    font-size: 0.68rem;
+    color: var(--text);
+    letter-spacing: 0.01em;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .canvas-tag::before {
+    content: "";
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex-shrink: 0;
+  }
+
+  /* ---------- Control panel ---------- */
+  .panel-col { display: flex; flex-direction: column; gap: 14px; }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .panel-title {
+    font-size: 0.78rem;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .field { display: flex; flex-direction: column; gap: 9px; }
+
+  .field-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+
+  .field-head label { font-size: 0.83rem; color: var(--text); }
+  .field-head .val {
+    font-size: 0.76rem;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    font-family: "SF Mono", ui-monospace, Menlo, monospace;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 3px;
+    border-radius: 100px;
+    background: var(--line);
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 15px; height: 15px;
+    border-radius: 50%;
+    background: var(--text);
+    border: 2px solid var(--bg);
+    box-shadow: 0 0 0 1px var(--line);
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.12s ease;
+  }
+  input[type="range"]:active::-webkit-slider-thumb {
+    transform: scale(1.15);
+    background: var(--accent);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 15px; height: 15px;
+    border-radius: 50%;
+    background: var(--text);
+    border: 2px solid var(--bg);
+    cursor: pointer;
+  }
+
+  .divider { height: 1px; background: var(--line); border: none; }
+
+  /* ---------- Format chips ---------- */
+  .format-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .fmt-btn {
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+    font-size: 0.76rem;
+    padding: 9px 6px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  .fmt-btn:hover { color: var(--text); border-color: var(--muted-2); }
+  .fmt-btn.active {
+    background: var(--accent-wash);
+    border-color: var(--accent-dim);
+    color: var(--accent);
+  }
+
+  /* ---------- Actions ---------- */
+  .actions { display: flex; gap: 10px; }
 
   button.action {
     flex: 1;
-    padding: 11px 20px;
-    border-radius: 10px;
+    padding: 13px 18px;
+    border-radius: var(--radius-md);
     border: none;
     font-size: 0.85rem;
+    font-weight: 500;
     cursor: pointer;
     font-family: inherit;
-    transition: opacity 0.15s;
+    transition: opacity 0.15s ease, transform 0.1s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
   }
-  button.action:hover { opacity: 0.85; }
+  button.action:active { transform: scale(0.98); }
+  button.action:hover { opacity: 0.9; }
 
-  #btn-download { background: #a78bfa; color: #fff; font-weight: 500; }
-  #btn-reset { background: #2a2a2a; color: #aaa; }
+  #btn-download { background: var(--accent); color: #171123; }
+  #btn-reset { background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); }
+  button.action svg { width: 15px; height: 15px; }
+
+  /* ---------- Toast ---------- */
+  #toast {
+    position: fixed;
+    bottom: max(20px, env(safe-area-inset-bottom, 0px) + 12px);
+    left: 50%;
+    transform: translateX(-50%) translateY(12px);
+    background: var(--text);
+    color: var(--bg);
+    padding: 11px 18px;
+    border-radius: 100px;
+    font-size: 0.82rem;
+    font-weight: 500;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    z-index: 20;
+    white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
 </style>
 </head>
 <body>
 
-<h1>🌫️ Image → Flou Dégradé</h1>
+<div class="wrap">
 
-<div id="dropzone">
-  <input type="file" accept="image/*" id="file-input">
-  <span>🖼️</span>
-  <p><strong style="color:#ccc">Clique ou glisse</strong> une image ici</p>
-</div>
+  <header>
+    <div class="brand">
+      <span class="mark">Outil image</span>
+      <h1>Flou <em>Dégradé</em></h1>
+    </div>
+  </header>
 
-<div id="result">
-  <div id="canvas-wrap">
-    <canvas id="canvas"></canvas>
-  </div>
+  <div class="stage">
 
-  <div class="controls">
-    <div class="row">
-      <label>Intensité du flou</label>
-      <input type="range" id="blur" min="1" max="200" value="60">
-      <span class="val" id="blur-val">60</span>
-    </div>
-    <div class="row">
-      <label>Saturation</label>
-      <input type="range" id="sat" min="0" max="300" value="130">
-      <span class="val" id="sat-val">130</span>
-    </div>
-    <div class="row">
-      <label>Luminosité</label>
-      <input type="range" id="bright" min="50" max="200" value="100">
-      <span class="val" id="bright-val">100</span>
-    </div>
-    <div class="row">
-      <label>Zoom fill</label>
-      <input type="range" id="zoom" min="100" max="300" value="150">
-      <span class="val" id="zoom-val">150%</span>
+    <div id="dropzone">
+      <input type="file" accept="image/*" id="file-input">
+      <div class="drop-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      </div>
+      <p class="primary"><strong>Clique</strong> ou glisse une image ici</p>
+      <p class="secondary">PNG, JPG, WEBP — traité entièrement dans ton navigateur</p>
     </div>
 
-    <div class="row" style="align-items:flex-start; flex-direction:column; gap:10px;">
-      <label style="width:auto">Format de sortie</label>
-      <div class="format-row">
-        <button class="fmt-btn active" data-ratio="free">Original</button>
-        <button class="fmt-btn" data-ratio="1:1">1 : 1</button>
-        <button class="fmt-btn" data-ratio="16:9">16 : 9</button>
-        <button class="fmt-btn" data-ratio="9:16">9 : 16</button>
-        <button class="fmt-btn" data-ratio="4:3">4 : 3</button>
-        <button class="fmt-btn" data-ratio="3:2">3 : 2</button>
+    <div id="result">
+      <div id="canvas-wrap">
+        <span class="canvas-tag" id="dims-tag">—</span>
+        <canvas id="canvas"></canvas>
       </div>
     </div>
-  </div>
 
-  <div class="actions">
-    <button class="action" id="btn-download">⬇ Télécharger</button>
-    <button class="action" id="btn-reset">↩ Autre image</button>
+    <div class="panel-col" id="panel-col" style="display:none">
+      <div class="panel">
+        <span class="panel-title">Réglages</span>
+
+        <div class="field">
+          <div class="field-head"><label>Intensité du flou</label><span class="val" id="blur-val">60</span></div>
+          <input type="range" id="blur" min="1" max="200" value="60">
+        </div>
+
+        <div class="field">
+          <div class="field-head"><label>Saturation</label><span class="val" id="sat-val">130%</span></div>
+          <input type="range" id="sat" min="0" max="300" value="130">
+        </div>
+
+        <div class="field">
+          <div class="field-head"><label>Luminosité</label><span class="val" id="bright-val">100%</span></div>
+          <input type="range" id="bright" min="50" max="200" value="100">
+        </div>
+
+        <div class="field">
+          <div class="field-head"><label>Zoom / remplissage</label><span class="val" id="zoom-val">150%</span></div>
+          <input type="range" id="zoom" min="100" max="300" value="150">
+        </div>
+
+        <hr class="divider">
+
+        <div class="field">
+          <span class="panel-title" style="margin-bottom:2px">Format de sortie</span>
+          <div class="format-row">
+            <button class="fmt-btn active" data-ratio="free">Original</button>
+            <button class="fmt-btn" data-ratio="1:1">1 : 1</button>
+            <button class="fmt-btn" data-ratio="16:9">16 : 9</button>
+            <button class="fmt-btn" data-ratio="9:16">9 : 16</button>
+            <button class="fmt-btn" data-ratio="4:3">4 : 3</button>
+            <button class="fmt-btn" data-ratio="3:2">3 : 2</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="action" id="btn-download">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Télécharger
+        </button>
+        <button class="action" id="btn-reset">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+          Autre image
+        </button>
+      </div>
+    </div>
+
   </div>
 </div>
 
-<canvas id="offscreen" style="display:none"></canvas>
+<div id="toast">Image téléchargée</div>
 
 <script>
-  const fileInput = document.getElementById('file-input');
-  const dropzone  = document.getElementById('dropzone');
-  const result    = document.getElementById('result');
-  const canvas    = document.getElementById('canvas');
-  const offscreen = document.getElementById('offscreen');
-  const ctx       = canvas.getContext('2d');
-  const octx      = offscreen.getContext('2d');
+  const fileInput  = document.getElementById('file-input');
+  const dropzone   = document.getElementById('dropzone');
+  const result     = document.getElementById('result');
+  const panelCol   = document.getElementById('panel-col');
+  const canvas     = document.getElementById('canvas');
+  const ctx        = canvas.getContext('2d');
+  const dimsTag    = document.getElementById('dims-tag');
+  const toast      = document.getElementById('toast');
+
+  const offscreen = document.createElement('canvas');
+  const octx = offscreen.getContext('2d');
 
   const blurRange   = document.getElementById('blur');
   const satRange    = document.getElementById('sat');
@@ -208,8 +438,9 @@
 
   let img = new Image();
   let currentRatio = 'free';
+  let renderPending = false;
 
-  // Drag & drop
+  // ---- Drag & drop ----
   dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('over'); });
   dropzone.addEventListener('dragleave', () => dropzone.classList.remove('over'));
   dropzone.addEventListener('drop', e => {
@@ -221,7 +452,13 @@
 
   function readFile(file) {
     const url = URL.createObjectURL(file);
-    img.onload = () => { render(); dropzone.style.display = 'none'; result.style.display = 'flex'; };
+    img.onload = () => {
+      dropzone.style.display = 'none';
+      result.classList.add('active');
+      panelCol.style.display = 'flex';
+      render();
+      updateAmbientColor();
+    };
     img.src = url;
   }
 
@@ -229,7 +466,6 @@
     const W = img.naturalWidth, H = img.naturalHeight;
     if (currentRatio === 'free') return [W, H];
     const [rw, rh] = currentRatio.split(':').map(Number);
-    // fit inside original area
     const area = W * H;
     const aspect = rw / rh;
     const ow = Math.round(Math.sqrt(area * aspect));
@@ -245,7 +481,6 @@
 
     const [outW, outH] = getOutputSize();
 
-    // Draw on offscreen at full res
     offscreen.width  = outW;
     offscreen.height = outH;
 
@@ -258,49 +493,85 @@
     octx.drawImage(img, dx, dy, scaledW, scaledH);
     octx.filter = 'none';
 
-    // Mirror to visible canvas (scaled for display)
     canvas.width  = outW;
     canvas.height = outH;
     ctx.drawImage(offscreen, 0, 0);
+
+    dimsTag.textContent = `${outW} × ${outH}`;
   }
 
-  // Live sliders
+  function scheduleRender() {
+    if (renderPending) return;
+    renderPending = true;
+    requestAnimationFrame(() => { render(); renderPending = false; });
+  }
+
+  // Ambient background derived from the image itself
+  function updateAmbientColor() {
+    const sw = 24, sh = 24;
+    const tmp = document.createElement('canvas');
+    tmp.width = sw; tmp.height = sh;
+    const tctx = tmp.getContext('2d');
+    tctx.drawImage(img, 0, 0, sw, sh);
+    try {
+      const d1 = tctx.getImageData(0, 0, sw, Math.floor(sh / 2)).data;
+      const d2 = tctx.getImageData(0, Math.floor(sh / 2), sw, Math.ceil(sh / 2)).data;
+      const avg = d => {
+        let r=0,g=0,b=0,n=0;
+        for (let i=0;i<d.length;i+=4){ r+=d[i]; g+=d[i+1]; b+=d[i+2]; n++; }
+        return [Math.round(r/n), Math.round(g/n), Math.round(b/n)];
+      };
+      const [r1,g1,b1] = avg(d1);
+      const [r2,g2,b2] = avg(d2);
+      document.documentElement.style.setProperty('--amb-1', `rgb(${r1},${g1},${b1})`);
+      document.documentElement.style.setProperty('--amb-2', `rgb(${r2},${g2},${b2})`);
+    } catch (e) { /* tainted canvas fallback: ignore, keep default ambience */ }
+  }
+
   [blurRange, satRange, brightRange, zoomRange].forEach(r => {
     r.addEventListener('input', () => {
       document.getElementById('blur-val').textContent   = blurRange.value;
-      document.getElementById('sat-val').textContent    = satRange.value;
-      document.getElementById('bright-val').textContent = brightRange.value;
+      document.getElementById('sat-val').textContent    = satRange.value + '%';
+      document.getElementById('bright-val').textContent = brightRange.value + '%';
       document.getElementById('zoom-val').textContent   = zoomRange.value + '%';
-      render();
+      scheduleRender();
     });
   });
 
-  // Format buttons
   document.querySelectorAll('.fmt-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.fmt-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       currentRatio = btn.dataset.ratio;
-      render();
+      scheduleRender();
     });
   });
 
-  // Download
   document.getElementById('btn-download').addEventListener('click', () => {
     const link = document.createElement('a');
-    link.download = 'blur-gradient.png';
+    link.download = 'flou-degrade.png';
     link.href = offscreen.toDataURL('image/png');
     link.click();
+    showToast('Image téléchargée');
   });
 
-  // Reset
   document.getElementById('btn-reset').addEventListener('click', () => {
-    dropzone.style.display = 'block';
-    result.style.display = 'none';
+    dropzone.style.display = 'flex';
+    result.classList.remove('active');
+    panelCol.style.display = 'none';
     fileInput.value = '';
     img.src = '';
+    document.documentElement.style.setProperty('--amb-1', '#0a0a0c');
+    document.documentElement.style.setProperty('--amb-2', '#0a0a0c');
   });
+
+  let toastTimer;
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 1800);
+  }
 </script>
 </body>
-  </html>
-        
+</html>
